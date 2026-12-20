@@ -18,6 +18,19 @@ def get_json(url, params=None):
 def extract_players(summary, event_id, game_date):
     rows=[]
     box=summary.get("boxscore") or {}
+    # ESPN reports the 3-point field goal column as made-attempted (for example, "3-8").
+    # Build an opponent lookup from the event header so every player row has a matchup.
+    opponent_by_abbr={}
+    header=summary.get("header") or {}
+    competitions=header.get("competitions") or []
+    if competitions:
+        competitors=competitions[0].get("competitors") or []
+        for competitor in competitors:
+            team=competitor.get("team") or {}
+            abbr=team.get("abbreviation") or ""
+            opponent=next((c.get("team") or {} for c in competitors
+                           if (c.get("team") or {}).get("abbreviation") != abbr), {})
+            opponent_by_abbr[abbr]=opponent.get("abbreviation") or opponent.get("shortDisplayName") or ""
     for team in box.get("players",[]) or []:
         team_name=team.get("team") or {}
         team_abbr=team_name.get("abbreviation") or team_name.get("shortDisplayName") or ""
@@ -43,18 +56,28 @@ def extract_players(summary, event_id, game_date):
                 except Exception: minutes_num=0.0
                 name=athlete.get("displayName") or athlete.get("fullName")
                 if not name: continue
+                three_pt=values.get("3PT") or values.get("3PM") or values.get("threePointFieldGoalsMade") or 0
+                # "3PT" is normally a made-attempted string, so retain the made count.
+                if isinstance(three_pt,str) and "-" in three_pt:
+                    three_pt=three_pt.split("-",1)[0]
+                try:
+                    three_pt_made=float(three_pt)
+                except (TypeError,ValueError):
+                    three_pt_made=0.0
+                opponent=opponent_by_abbr.get(team_abbr,"")
+                matchup=(f"{team_abbr} vs {opponent}" if opponent else "")
                 rows.append({
                     "PLAYER_ID":str(athlete.get("id") or name),
                     "PLAYER_NAME":name,
                     "TEAM_ABBREVIATION":team_abbr,
                     "GAME_ID":str(event_id),
                     "GAME_DATE":game_date,
-                    "MATCHUP":"",
+                    "MATCHUP":matchup,
                     "MIN":minutes_num,
                     "PTS":val("PTS","points"),
                     "REB":val("REB","rebounds"),
                     "AST":val("AST","assists"),
-                    "FG3M":val("3PT","3PM","threePointFieldGoalsMade"),
+                    "FG3M":three_pt_made,
                     "STL":val("STL","steals"),
                     "BLK":val("BLK","blocks"),
                     "TOV":val("TO","TOV","turnovers")
