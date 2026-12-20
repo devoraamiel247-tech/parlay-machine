@@ -22,14 +22,39 @@
 .wizresult{background:#f1e6c7;color:#241d12;padding:14px;border:5px solid #c5ad78;margin-top:12px}
 .wizresult h2{color:#075b3b}.pending{background:#fff0c8;border:1px solid #bda878;padding:10px;color:#654b21;font-size:12px;line-height:1.5}
 @media(max-width:500px){.presets{grid-template-columns:repeat(2,1fr)}}
-</style></head><body><main class="layout"><section class="hero"><div><div class="castle">🏰</div><h1>THE PARLAY TAVERN</h1><p>NBA PLAYER PROP RESEARCH</p></div></section><aside class="rail"><div class="heading">THE MACHINE HAS SPOKEN</div><nav class="tabs"><button class="active" data-tab="daily">DAILY</button><button data-tab="builder">BUILDER</button><button data-tab="tracker">TRACKER</button><button data-tab="setup">SETUP</button></nav>
+
+.homeScreen{padding:24px 8px 12px;text-align:center;color:#d9c487}
+.homeBrand{font:clamp(18px,2vw,25px) "Press Start 2P";line-height:1.7;margin:18px 0 4px}
+.homeTag{font-weight:800;letter-spacing:2px;font-size:12px;color:#f0dfac}
+.homeIntro{font-size:17px;line-height:1.6;margin:22px 0 16px;color:#eee1bd}
+.homeIntro span{color:#52dc91;font-weight:800}
+.homeRule{height:1px;background:#765a36;margin:14px auto;width:82%}
+.homeDesc{color:#c4b18a;font-size:13px;line-height:1.5;margin:16px 0 22px}
+.fireButton{display:block;width:100%;padding:18px 8px!important;font:clamp(12px,1.3vw,16px) "Press Start 2P";line-height:1.7;background:#0b633d!important;border:3px solid #d5bd7e!important;color:#f5e8c6!important;box-shadow:0 4px 0 #091e13}
+.fireButton:hover{background:#16814f!important;transform:translateY(-1px)}
+.homeRecord{margin-top:24px;border:2px solid #705333;padding:12px;background:#2d2118;text-align:left;color:#d9c487;font-size:11px}
+.homeRecord>b{display:block;text-align:center;letter-spacing:1.5px;margin-bottom:12px}
+.homeRecord div{display:flex;justify-content:space-between;gap:8px;border-top:1px solid #705333;padding-top:10px}
+.homeRecord strong{color:#55d88c}.homeRecord small{display:block;text-align:center;color:#bca77e;margin-top:10px}
+@media(max-width:950px){.homeScreen{padding:12px 4px}.homeBrand{font-size:17px}}
+</style></head><body><main class="layout"><section class="hero"><div><div class="castle">🏰</div><h1>THE PARLAY TAVERN</h1><p>NBA PLAYER PROP RESEARCH</p></div></section><aside class="rail"><div class="heading">THE MACHINE HAS SPOKEN</div>
+<section id="homeScreen" class="homeScreen">
+<div class="homeBrand">PARLAY MACHINE</div>
+<div class="homeTag">THE DAILY NBA PARLAY GENERATOR</div>
+<p class="homeIntro">5 quick questions.<br>The Machine works its <span>magic.</span></p>
+<div class="homeRule"></div>
+<p class="homeDesc">High-level data focused on matchups,<br>player usage, recent performances<br>and injuries.</p>
+<button id="fireMachine" class="fireButton">FIRE UP THE MACHINE</button>
+<div class="homeRecord"><b>THE MACHINE'S RECORD</b><div><span>NBA PLAYER PROP RESEARCH</span><strong>NBA ONLY</strong></div><small>One parlay at a time · Built for today's slate</small></div>
+</section>
+<nav class="tabs appTabs" style="display:none"><button class="active" data-tab="daily">DAILY</button><button data-tab="builder">BUILDER</button><button data-tab="tracker">TRACKER</button><button data-tab="setup">SETUP</button></nav>
 <section id="daily" class="panel active paper"><h2>NBA research desk</h2><div class="notice" id="dataStatus">Checking the latest free NBA dataset…</div><div class="stats"><div class="stat">NBA game logs<b id="nbaStatus">Checking…</b></div><div class="stat">Bet88 odds<b>Not connected</b></div></div>
 <label class="field">SEARCH PLAYER<input id="playerSearch" placeholder="e.g. Luka Doncic"></label><label class="field">STAT CATEGORY<select id="statType"><option value="PTS">Points</option><option value="REB">Rebounds</option><option value="AST">Assists</option><option value="FG3M">Made threes</option><option value="STL">Steals</option><option value="BLK">Blocks</option><option value="TOV">Turnovers</option></select></label><label class="field">PROP LINE<input id="propLine" type="number" min="0" step="0.5" placeholder="Enter line e.g. 24.5"></label><label class="field">BET DIRECTION<select id="betDirection"><option value="over">Over</option><option value="under">Under</option></select></label><div id="playerResults" class="notice">Player hit-rate research will appear when NBA game logs are available.</div><div class="tablewrap"><table><thead><tr><th>Player</th><th>Team</th><th>Games</th><th>Avg</th><th>Last 5</th><th>Last 10</th><th>Last 20</th></tr></thead><tbody id="resultsBody"><tr><td colspan="7">Waiting for data refresh…</td></tr></tbody></table></div><p class="muted">Hit rates are historical frequencies, not predictions or calibrated probabilities. The dataset refreshes every six hours when ESPN's public endpoints are available.</p></section>
 <section id="builder" class="panel">
 <div class="heading">PARLAY MACHINE</div>
 <div class="wizard" id="wizard">
 <div class="wiztop"><span id="wizStepLabel">STEP 1 OF 5</span><div class="progress" id="wizProgress"><i class="on"></i><i></i><i></i><i></i><i></i></div></div>
-<div id="wizContent"><h2 class="wiztitle">WHEN ARE WE COOKING?</h2><div class="choices"><div class="choice selected" data-date="today"><strong>Today</strong><small>NBA games today</small></div><div class="choice" data-date="tomorrow"><strong>Tomorrow</strong><small>Next NBA slate</small></div></div><p class="wizsub">Games that have already started will be excluded.</p></div>
+<div id="legacyBuilderFields" style="display:none"><div id="legs"></div><button id="add" type="button"></button><input id="stake" value="100"><b id="combined"></b><b id="ret"></b><button id="save" type="button"></button></div><div id="wizContent"><h2 class="wiztitle">WHEN ARE WE COOKING?</h2><div class="choices"><div class="choice selected" data-date="today"><strong>Today</strong><small>NBA games today</small></div><div class="choice" data-date="tomorrow"><strong>Tomorrow</strong><small>Next NBA slate</small></div></div><p class="wizsub">Games that have already started will be excluded.</p></div>
 <div class="wiznav" id="wizNav"><button class="back" id="wizBack" disabled>BACK</button><button id="wizNext" disabled>NEXT</button></div>
 </div>
 <div id="machineResult" class="wizresult" style="display:none"></div>
@@ -80,5 +105,6 @@ function cookMachine(){
 $('wizBack').addEventListener('click',()=>setWizardStep(wizardState.step-1));
 $('wizNext').addEventListener('click',()=>{if(wizardState.step<5)setWizardStep(wizardState.step+1);else cookMachine()});
 $('wizContent').addEventListener('click',e=>{const d=e.target.closest('[data-date]');if(d){wizardState.date=d.dataset.date;renderWizard();return;}const t=e.target.closest('[data-target]');if(t){wizardState.target=t.dataset.target;renderWizard();return;}const st=e.target.closest('[data-stake]');if(st){wizardState.stake=Number(st.dataset.stake);renderWizard();return;}const ban=e.target.closest('[data-ban]');if(ban){const p=ban.dataset.ban;wizardState.banned=wizardState.banned.includes(p)?wizardState.banned.filter(v=>v!==p):[...wizardState.banned,p];renderWizard();}});
+$('fireMachine').addEventListener('click',()=>{$('homeScreen').style.display='none';document.querySelector('.appTabs').style.display='flex';document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x.dataset.tab==='builder'));document.querySelectorAll('.panel').forEach(x=>x.classList.toggle('active',x.id==='builder'));wizardState.step=1;renderWizard();});
 renderWizard();draw();renderHistory();loadNBA();
 </script></body></html>
