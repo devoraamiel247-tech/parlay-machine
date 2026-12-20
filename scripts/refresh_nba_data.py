@@ -1,72 +1,107 @@
 import json
-import os
-import sys
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
-import pandas as pd
-from nba_api.stats.endpoints import leaguegamelog
+import requests
 
-SEASON_TYPE = "Regular Season"
-SEASON = os.environ.get("NBA_SEASON")
-if not SEASON:
-    now = datetime.now(timezone.utc)
-    start_year = now.year if now.month >= 10 else now.year - 1
-    SEASON = f"{start_year}-{str(start_year + 1)[-2:]}"
+BASE = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba"
+SESSION = requests.Session()
+SESSION.headers.update({"User-Agent": "Mozilla/5.0 (compatible; ParlayMachine/1.0)", "Accept": "application/json"})
+STAT_MAP = {"PTS":"points","REB":"rebounds","AST":"assists","FG3M":"threePointFieldGoalsMade","STL":"steals","BLK":"blocks","TOV":"turnovers"}
 
-def fetch_logs():
-    last_error = None
-    for attempt in range(1, 5):
-        try:
-            endpoint = leaguegamelog.LeagueGameLog(
-                season=SEASON,
-                player_or_team_abbreviation="P",
-                season_type_all_star=SEASON_TYPE,
-                direction="DESC",
-                sorter="DATE",
-                timeout=60,
-            )
-            frames = endpoint.get_data_frames()
-            if not frames or frames[0].empty:
-                raise RuntimeError("NBA endpoint returned an empty player game-log dataset.")
-            df = frames[0]
-            keep = [
-                "SEASON_YEAR", "PLAYER_ID", "PLAYER_NAME", "TEAM_ABBREVIATION",
-                "GAME_ID", "GAME_DATE", "MATCHUP", "WL", "MIN",
-                "PTS", "REB", "AST", "FG3M", "STL", "BLK", "TOV",
-            ]
-            df = df[[c for c in keep if c in df.columns]].copy()
-            df = df.where(pd.notnull(df), None)
-            records = df.to_dict(orient="records")
-            for row in records:
-                for key, value in list(row.items()):
-                    if hasattr(value, "item"):
-                        row[key] = value.item()
-                    if isinstance(row[key], float) and pd.isna(row[key]):
-                        row[key] = None
-            return records
-        except Exception as exc:
-            last_error = exc
-            print(f"Attempt {attempt}/4 failed: {exc}", file=sys.stderr)
-            if attempt < 4:
-                time.sleep(attempt * 12)
-    raise RuntimeError(f"Unable to retrieve NBA player game logs after retries: {last_error}")
+def get_json(url, params=None):
+    response = SESSION.get(url, params=params, timeout=25)
+    response.raise_for_status()
+    return response.json()
+
+def extract_players(summary, event_id, game_date):
+    rows=[]
+    box=summary.get("boxscore") or {}
+    for team in box.get("players",[]) or []:
+        team_name=team.get("team") or {}
+        team_abbr=team_name.get("abbreviation") or team_name.get("shortDisplayName") or ""
+        for group in team.get("statistics",[]) or []:
+            labels=group.get("labels") or []
+            athletes=group.get("athletes") or []
+            for item in athletes:
+                athlete=item.get("athlete") or {}
+                stats=item.get("stats") or []
+                values=dict(zip(labels,stats))
+                def val(*keys):
+                    for key in keys:
+                        v=values.get(key)
+                        if v not in (None,"--","-",""):
+                            try:return float(str(v).replace(",",""))
+                            except (TypeError,ValueError): pass
+                    return 0.0
+                minutes=values.get("MIN") or values.get("minutes") or "0"
+                try:
+                    if ":" in str(minutes):
+                        mm,ss=str(minutes).split(":"); minutes_num=float(mm)+float(ss)/60
+                    else: minutes_num=float(minutes)
+                except Exception: minutes_num=0.0
+                name=athlete.get("displayName") or athlete.get("fullName")
+                if not name: continue
+                rows.append({
+                    "PLAYER_ID":str(athlete.get("id") or name),
+                    "PLAYER_NAME":name,
+                    "TEAM_ABBREVIATION":team_abbr,
+                    "GAME_ID":str(event_id),
+                    "GAME_DATE":game_date,
+                    "MATCHUP":"",
+                    "MIN":minutes_num,
+                    "PTS":val("PTS","points"),
+                    "REB":val("REB","rebounds"),
+                    "AST":val("AST","assists"),
+                    "FG3M":val("3PT","3PM","threePointFieldGoalsMade"),
+                    "STL":val("STL","steals"),
+                    "BLK":val("BLK","blocks"),
+                    "TOV":val("TO","TOV","turnovers")
+                })
+    return rows
 
 def main():
-    rows = fetch_logs()
-    os.makedirs("data", exist_ok=True)
-    payload = {
-        "source": "NBA.com stats via nba_api (unofficial community client)",
-        "season": SEASON,
-        "season_type": SEASON_TYPE,
-        "generated_at_utc": datetime.now(timezone.utc).isoformat(),
-        "row_count": len(rows),
-        "records": rows,
-        "notice": "Data availability depends on NBA.com endpoint access. No odds are included.",
+    today=datetime.now(timezone.utc).date()
+    start=today-timedelta(days=35)
+    all_rows=[]
+    seen=set()
+    errors=[]
+    for offset in range((today-start).days+1):
+        day=start+timedelta(days=offset)
+        date_str=day.strftime("%Y%m%d")
+        try:
+            board=get_json(BASE+"/scoreboard",{"dates":date_str,"limit":500})
+            events=board.get("events",[]) or []
+            for event in events:
+                event_id=event.get("id")
+                if not event_id or event_id in seen: continue
+                seen.add(event_id)
+                try:
+                    summary=get_json(BASE+"/summary",{"event":event_id})
+                    rows=extract_players(summary,event_id,day.isoformat())
+                    all_rows.extend(rows)
+                except Exception as exc:
+                    errors.append({"event":event_id,"error":str(exc)})
+                time.sleep(0.15)
+        except Exception as exc:
+            errors.append({"date":date_str,"error":str(exc)})
+        time.sleep(0.1)
+    if not all_rows:
+        raise RuntimeError("ESPN returned no player box-score rows. Errors: "+json.dumps(errors[:5]))
+    all_rows.sort(key=lambda r:(r["PLAYER_NAME"],r["GAME_DATE"]),reverse=False)
+    payload={
+        "source":"ESPN public scoreboard and game-summary JSON endpoints",
+        "generated_at_utc":datetime.now(timezone.utc).isoformat(),
+        "date_range":{"start":start.isoformat(),"end":today.isoformat()},
+        "row_count":len(all_rows),
+        "games_seen":len(seen),
+        "errors":errors[:30],
+        "records":all_rows,
+        "notice":"Recent completed-game box scores only; coverage depends on ESPN public endpoint availability. No sportsbook odds are included."
     }
-    with open("data/player_game_logs.json", "w", encoding="utf-8") as f:
-        json.dump(payload, f, ensure_ascii=False, separators=(",", ":"), default=str)
-    print(f"Saved {len(rows)} player game-log rows for {SEASON}.")
+    Path("data").mkdir(exist_ok=True)
+    Path("data/player_game_logs.json").write_text(json.dumps(payload,separators=(",",":")),encoding="utf-8")
+    print(f"Saved {len(all_rows)} player-game rows from {len(seen)} games. Partial endpoint errors: {len(errors)}")
 
-if __name__ == "__main__":
-    main()
+if __name__=="__main__": main()
