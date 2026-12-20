@@ -48,7 +48,8 @@
 <div class="homeRecord"><b>THE MACHINE'S RECORD</b><div><span>NBA PLAYER PROP RESEARCH</span><strong>NBA ONLY</strong></div><small>One parlay at a time · Built for today's slate</small></div>
 </section>
 <nav class="tabs appTabs" style="display:none"><button class="active" data-tab="daily">DAILY</button><button data-tab="builder">BUILDER</button><button data-tab="tracker">TRACKER</button><button data-tab="setup">SETUP</button></nav>
-<section id="daily" class="panel active paper"><h2>NBA research desk</h2><div class="notice" id="dataStatus">Checking the latest free NBA dataset…</div><div class="stats"><div class="stat">NBA game logs<b id="nbaStatus">Checking…</b></div><div class="stat">1xBet odds<b>Capture extension in testing</b></div></div>
+<section id="daily" class="panel active paper"><h2>NBA research desk</h2><div class="notice" id="dataStatus">Checking the latest free NBA dataset…</div>
+<div class="notice"><b>1xBet market feed</b><br>Import a scanner JSON capture or normalized odds JSON. Markets are only analysed when player, stat, line and decimal odds can be identified.<label class="field">IMPORT ODDS JSON<input id="oddsImport" type="file" accept=".json,application/json"></label><div id="oddsStatus">No imported markets.</div><button id="clearOdds" type="button" style="background:#70412c">CLEAR IMPORT</button></div><div class="stats"><div class="stat">NBA game logs<b id="nbaStatus">Checking…</b></div><div class="stat">1xBet odds<b>Capture extension in testing</b></div></div>
 <label class="field">SEARCH PLAYER<input id="playerSearch" placeholder="e.g. Luka Doncic"></label><label class="field">STAT CATEGORY<select id="statType"><option value="PTS">Points</option><option value="REB">Rebounds</option><option value="AST">Assists</option><option value="FG3M">Made threes</option><option value="STL">Steals</option><option value="BLK">Blocks</option><option value="TOV">Turnovers</option></select></label><label class="field">PROP LINE<input id="propLine" type="number" min="0" step="0.5" placeholder="Enter line e.g. 24.5"></label><label class="field">BET DIRECTION<select id="betDirection"><option value="over">Over</option><option value="under">Under</option></select></label><div id="playerResults" class="notice">Player hit-rate research will appear when NBA game logs are available.</div><div class="tablewrap"><table><thead><tr><th>Player</th><th>Team</th><th>Games</th><th>Avg</th><th>Last 5</th><th>Last 10</th><th>Last 20</th></tr></thead><tbody id="resultsBody"><tr><td colspan="7">Waiting for data refresh…</td></tr></tbody></table></div><p class="muted">Hit rates are historical frequencies, not predictions or calibrated probabilities. The dataset refreshes every six hours when ESPN's public endpoints are available.</p></section>
 <section id="builder" class="panel">
 <div class="heading">PARLAY MACHINE</div>
@@ -69,6 +70,28 @@ function pct(rows,k,line,direction){let n=rows.length;if(!n||!Number.isFinite(li
 ['playerSearch','statType','propLine','betDirection'].forEach(id=>$(id).addEventListener('input',renderResearch));async function loadNBA(){try{let r=await fetch('./data/player_game_logs.json?ts='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error('Dataset has not been published yet.');let d=await r.json();nbaRows=d.records||[];$('nbaStatus').textContent=nbaRows.length.toLocaleString()+' rows';$('dataStatus').textContent='Last successful refresh: '+new Date(d.generated_at_utc).toLocaleString()+' · Season '+d.season+' · '+d.row_count+' player-game rows.';renderResearch()}catch(e){$('nbaStatus').textContent='Waiting for refresh';$('dataStatus').textContent='NBA data is not available yet. Open the repository Actions tab and run “Refresh free NBA data” manually, or wait for the scheduled refresh. '+e.message}}
 
 const wizardState={step:1,date:'today',league:'NBA',stake:100,target:'3x',banned:[],search:'',done:false};
+let oddsRows=JSON.parse(localStorage.getItem('pm_odds')||'[]');
+const statWords={PTS:['point','points'],REB:['rebound','rebounds'],AST:['assist','assists'],FG3M:['3pt','three point','three-pointers','made threes'],STL:['steal','steals'],BLK:['block','blocks'],TOV:['turnover','turnovers']};
+function normOdds(x){
+ if(!x||typeof x!=='object')return null;
+ const raw=String(x.text||x.selection||x.name||x.market||'').replace(/\\s+/g,' ').trim();
+ const names=[...new Set(nbaRows.map(r=>r.PLAYER_NAME).filter(Boolean))].sort((a,b)=>b.length-a.length);
+ const player=String(x.player||x.playerName||names.find(n=>raw.toLowerCase().includes(n.toLowerCase()))||'').trim();
+ const statIn=String(x.stat||x.category||'').toUpperCase();
+ const stat=Object.keys(statWords).includes(statIn)?statIn:Object.keys(statWords).find(k=>statWords[k].some(w=>raw.toLowerCase().includes(w)))||'';
+ let line=Number(x.line??x.threshold);
+ if(!Number.isFinite(line)){const m=raw.match(/(\\d+(?:\\.\\d+)?)\\s*(?:\\+|or more)?/);line=m?Number(m[1]):NaN;}
+ const odds=Number(x.decimalOdds??x.odds??x.price);
+ const direction=String(x.direction||(/under|less than/i.test(raw)?'under':'over')).toLowerCase();
+ const period=String(x.period||(/1st quarter|first quarter|1q/i.test(raw)?'Q1':'Full game'));
+ if(!player||!stat||!Number.isFinite(line)||!Number.isFinite(odds)||odds<=1||!['over','under'].includes(direction))return null;
+ return {player,stat,line,odds,direction,period,raw};
+}
+function renderOddsStatus(){const el=$('oddsStatus');if(el)el.textContent=oddsRows.length+' recognised markets imported. Review each market and price on 1xBet.';}
+function importOdds(data){const arr=Array.isArray(data)?data:(data.records||data.marketCandidates||data.odds||[]);const map=new Map();arr.map(normOdds).filter(Boolean).forEach(o=>map.set([o.player,o.stat,o.line,o.direction,o.period].join('|'),o));oddsRows=[...map.values()];localStorage.setItem('pm_odds',JSON.stringify(oddsRows));renderOddsStatus();}
+$('oddsImport').addEventListener('change',async e=>{const file=e.target.files&&e.target.files[0];if(!file)return;try{importOdds(JSON.parse(await file.text()));}catch(err){$('oddsStatus').textContent='Import failed: '+err.message;}});
+$('clearOdds').addEventListener('click',()=>{oddsRows=[];localStorage.removeItem('pm_odds');renderOddsStatus();});
+
 const headlinePlayers=['Shai Gilgeous-Alexander','Victor Wembanyama','Devin Booker','Giannis Antetokounmpo','Jayson Tatum'];
 function setWizardStep(n){wizardState.step=Math.max(1,Math.min(5,n));renderWizard()}
 function renderWizard(){
@@ -96,9 +119,22 @@ function renderWizard(){
  renderBanSearch();
 }
 function renderBanSearch(){const box=$('banSearchResults');if(!box)return;let q=wizardState.search.trim().toLowerCase();if(!q){box.innerHTML='';return}let names=[...new Set(nbaRows.map(r=>r.PLAYER_NAME).filter(Boolean))].filter(n=>n.toLowerCase().includes(q)).slice(0,8);box.innerHTML=names.map(n=>'<div class="banitem"><span>'+n+'</span><button data-ban-search="'+n.replace(/"/g,'&quot;')+'">'+(wizardState.banned.includes(n)?'UNBAN':'BAN')+'</button></div>').join('')||'<p class="wizsub">No matching player in the loaded NBA dataset.</p>';box.querySelectorAll('[data-ban-search]').forEach(b=>b.onclick=()=>{let p=b.dataset.banSearch;wizardState.banned=wizardState.banned.includes(p)?wizardState.banned.filter(v=>v!==p):[...wizardState.banned,p];renderBanSearch()})}
+
 function cookMachine(){
  $('machineResult').style.display='block';
- $('machineResult').innerHTML='<h2>THE MACHINE HAS SPOKEN</h2><p><b>NBA · '+(wizardState.date==='today'?'Today':'Tomorrow')+'</b></p><div class="pending"><b>Research data limitation</b><br>The NBA game-log dataset is available, but verified 1xBet player-prop lines and odds are not connected. The machine will not invent player picks, prices or confidence percentages. A real ticket cannot be priced or validated until those market inputs are available.</div><div class="stats" style="margin-top:10px"><div class="stat">STAKE<b>₱'+Number(wizardState.stake).toLocaleString()+'</b></div><div class="stat">ODDS TARGET<b>'+wizardState.target+'</b></div><div class="stat">SPORT<b>NBA</b></div><div class="stat">EXCLUDED PLAYERS<b>'+wizardState.banned.length+'</b></div></div><p class="muted">Banned: '+(wizardState.banned.join(', ')||'None')+'</p><button id="restartMachine">START OVER</button>';
+ const labels={PTS:'Points',REB:'Rebounds',AST:'Assists',FG3M:'Made threes',STL:'Steals',BLK:'Blocks',TOV:'Turnovers'};
+ const eligible=oddsRows.filter(o=>!wizardState.banned.includes(o.player)).map(o=>{
+  const rows=nbaRows.filter(r=>String(r.PLAYER_NAME).toLowerCase()===o.player.toLowerCase()).sort((a,b)=>new Date(b.GAME_DATE)-new Date(a.GAME_DATE)).slice(0,20);
+  if(rows.length<5)return null;
+  const valid=rows.filter(r=>Number(r[o.stat])!==o.line);
+  if(valid.length<5)return null;
+  const hits=valid.filter(r=>o.direction==='under'?Number(r[o.stat])<o.line:Number(r[o.stat])>o.line).length;
+  return {...o,games:valid.length,hits,rate:hits/valid.length,avg:rows.reduce((v,r)=>v+(Number(r[o.stat])||0),0)/rows.length};
+ }).filter(Boolean).sort((a,b)=>b.rate-a.rate||b.games-a.games);
+ const target=Number(wizardState.target.replace('x',''));let chosen=[],combined=1;
+ for(const p of eligible){if(chosen.length===3)break;if(chosen.some(x=>x.player===p.player))continue;if(combined*p.odds>target*1.6)continue;chosen.push(p);combined*=p.odds;if(combined>=target*.75)break;}
+ const table=chosen.length?'<div class="tablewrap"><table><thead><tr><th>Player</th><th>Prop</th><th>Odds</th><th>Hit rate</th><th>Avg</th></tr></thead><tbody>'+chosen.map(p=>'<tr><td>'+p.player+'</td><td>'+labels[p.stat]+' '+p.direction.toUpperCase()+' '+p.line+'</td><td>'+p.odds.toFixed(2)+'</td><td>'+Math.round(p.rate*100)+'% ('+p.hits+'/'+p.games+')</td><td>'+p.avg.toFixed(1)+'</td></tr>').join('')+'</tbody></table></div>':'<div class="pending"><b>No eligible parlay generated.</b><br>'+(!oddsRows.length?'Import a 1xBet capture with identifiable player, stat, line and decimal odds.':'No imported market matched at least five recent player-game results.')+'</div>';
+ $('machineResult').innerHTML='<h2>THE MACHINE HAS SPOKEN</h2><p><b>NBA · '+(wizardState.date==='today'?'Today':'Tomorrow')+'</b></p>'+table+'<div class="stats" style="margin-top:10px"><div class="stat">STAKE<b>₱'+Number(wizardState.stake).toLocaleString()+'</b></div><div class="stat">COMBINED ODDS<b>'+(chosen.length?combined.toFixed(2)+'x':'—')+'</b></div><div class="stat">HYPOTHETICAL RETURN<b>'+(chosen.length?'₱'+(Number(wizardState.stake)*combined).toFixed(2):'—')+'</b></div><div class="stat">MARKETS IMPORTED<b>'+oddsRows.length+'</b></div></div><p class="muted">Rates are historical frequencies from recent ESPN game logs, not forecasts or calibrated probabilities. Pushes are excluded. Verify player, period, line and current odds on 1xBet. No bets are placed.</p><button id="restartMachine">START OVER</button>';
  $('machineResult').scrollIntoView({behavior:'smooth',block:'nearest'});
  $('restartMachine').onclick=()=>{$('machineResult').style.display='none';wizardState.step=1;wizardState.banned=[];renderWizard()};
 }
@@ -106,5 +142,5 @@ $('wizBack').addEventListener('click',()=>setWizardStep(wizardState.step-1));
 $('wizNext').addEventListener('click',()=>{if(wizardState.step<5)setWizardStep(wizardState.step+1);else cookMachine()});
 $('wizContent').addEventListener('click',e=>{const d=e.target.closest('[data-date]');if(d){wizardState.date=d.dataset.date;renderWizard();return;}const t=e.target.closest('[data-target]');if(t){wizardState.target=t.dataset.target;renderWizard();return;}const st=e.target.closest('[data-stake]');if(st){wizardState.stake=Number(st.dataset.stake);renderWizard();return;}const ban=e.target.closest('[data-ban]');if(ban){const p=ban.dataset.ban;wizardState.banned=wizardState.banned.includes(p)?wizardState.banned.filter(v=>v!==p):[...wizardState.banned,p];renderWizard();}});
 $('fireMachine').addEventListener('click',()=>{$('homeScreen').style.display='none';document.querySelector('.appTabs').style.display='flex';document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x.dataset.tab==='builder'));document.querySelectorAll('.panel').forEach(x=>x.classList.toggle('active',x.id==='builder'));wizardState.step=1;renderWizard();});
-renderWizard();draw();renderHistory();loadNBA();
+renderWizard();draw();renderHistory();renderOddsStatus();loadNBA();
 </script></body></html>
