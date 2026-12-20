@@ -21,11 +21,11 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Install free NBA data client
+      - name: Install free NBA data collector
         run: |
           python -m pip install --upgrade pip
-          pip install nba_api pandas
-      - name: Retrieve NBA player game logs
+          pip install requests
+      - name: Retrieve recent NBA player game logs
         run: python scripts/refresh_nba_data.py
       - name: Commit refreshed data
         run: |
