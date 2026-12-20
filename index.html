@@ -48,6 +48,8 @@ const headlinePlayers=['Shai Gilgeous-Alexander','Victor Wembanyama','Devin Book
 function setWizardStep(n){wizardState.step=Math.max(1,Math.min(5,n));renderWizard()}
 function renderWizard(){
  const s=wizardState.step,host=$('wizContent');
+ if(!host){return;}
+
  $('wizStepLabel').textContent='STEP '+s+' OF 5';
  $('wizProgress').innerHTML=Array.from({length:5},(_,i)=>'<i class="'+(i<s?'on':'')+'"></i>').join('');
  $('wizBack').disabled=s===1;
@@ -59,7 +61,7 @@ function renderWizard(){
  if(s===3){html='<h2 class="wiztitle">WHAT’S YOUR STAKE?</h2><input class="wizinput" id="wizStake" type="number" min="1" step="1" value="'+String(wizardState.stake)+'" placeholder="₱ amount"><div class="presets">'+[100,200,300,500,1000,1500,2000,5000].map(v=>'<button type="button" data-stake="'+v+'">₱'+v.toLocaleString()+'</button>').join('')+'</div><p class="wizsub">Used only to calculate hypothetical returns. No wagers are placed.</p>'}
  if(s===4){html='<h2 class="wiztitle">HOW BIG ARE WE COOKING?</h2><p class="wizsub">Choose your approximate combined-odds target.</p><div class="banlist">'+[['2x','+100','Lower target'],['3x','+200','Moderate target'],['5x','+400','Higher target'],['10x','+900','Longer shot'],['100x','+9900','Extreme uncertainty']].map(a=>'<div class="choice '+(wizardState.target===a[0]?'selected':'')+'" data-target="'+a[0]+'"><strong>~'+a[0]+'</strong><small>'+a[1]+' · '+a[2]+'</small></div>').join('')+'</div><p class="wizsub">Targets are approximate; actual combined odds depend on available sportsbook prices.</p>'}
  if(s===5){html='<h2 class="wiztitle">ANYONE BANNED FROM THE KITCHEN?</h2><p class="wizsub">Tap a player to keep them off your ticket.</p><div class="banlist">'+headlinePlayers.map(p=>'<div class="banitem"><span>'+p+'</span><button type="button" data-ban="'+p+'">'+(wizardState.banned.includes(p)?'UNBAN':'BAN')+'</button></div>').join('')+'</div><label class="field">OR SEARCH ANY NBA PLAYER<input id="banSearch" class="wizinput" placeholder="Type a player name..." value="'+wizardState.search.replace(/"/g,'&quot;')+'"></label><div id="banSearchResults"></div>'}
- host.innerHTML=html;
+ host.innerHTML=html || '<h2 class="wiztitle">WHEN ARE WE COOKING?</h2><div class="choices"><div class="choice selected" data-date="today"><strong>Today</strong><small>NBA games today</small></div><div class="choice" data-date="tomorrow"><strong>Tomorrow</strong><small>Next NBA slate</small></div></div>';
  host.querySelectorAll('[data-date]').forEach(x=>x.onclick=()=>{wizardState.date=x.dataset.date;renderWizard()});
  host.querySelectorAll('[data-target]').forEach(x=>x.onclick=()=>{wizardState.target=x.dataset.target;renderWizard()});
  host.querySelectorAll('[data-stake]').forEach(x=>x.onclick=()=>{wizardState.stake=Number(x.dataset.stake);renderWizard()});
@@ -75,7 +77,8 @@ function cookMachine(){
  $('machineResult').scrollIntoView({behavior:'smooth',block:'nearest'});
  $('restartMachine').onclick=()=>{$('machineResult').style.display='none';wizardState.step=1;wizardState.banned=[];renderWizard()};
 }
-$('wizBack').onclick=()=>setWizardStep(wizardState.step-1);
-$('wizNext').onclick=()=>{if(wizardState.step<5)setWizardStep(wizardState.step+1);else cookMachine()};
+$('wizBack').addEventListener('click',()=>setWizardStep(wizardState.step-1));
+$('wizNext').addEventListener('click',()=>{if(wizardState.step<5)setWizardStep(wizardState.step+1);else cookMachine()});
+$('wizContent').addEventListener('click',e=>{const d=e.target.closest('[data-date]');if(d){wizardState.date=d.dataset.date;renderWizard();return;}const t=e.target.closest('[data-target]');if(t){wizardState.target=t.dataset.target;renderWizard();return;}const st=e.target.closest('[data-stake]');if(st){wizardState.stake=Number(st.dataset.stake);renderWizard();return;}const ban=e.target.closest('[data-ban]');if(ban){const p=ban.dataset.ban;wizardState.banned=wizardState.banned.includes(p)?wizardState.banned.filter(v=>v!==p):[...wizardState.banned,p];renderWizard();}});
 renderWizard();draw();renderHistory();loadNBA();
 </script></body></html>
