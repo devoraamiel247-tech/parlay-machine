@@ -1,9 +1,19 @@
 {
   "manifest_version": 3,
   "name": "Parlay Machine — 1xBet Capture",
-  "version": "0.1.0",
-  "description": "Capture visible NBA player-prop markets from your open 1xBet page for personal research.",
-  "permissions": ["activeTab", "scripting", "downloads"],
-  "host_permissions": ["https://1xlite-44735.pro/*", "https://*.1xlite-44735.pro/*"],
-  "action": {"default_title": "Scan 1xBet player props", "default_popup": "popup.html"}
+  "version": "0.2.0",
+  "description": "Automatically open visible NBA player-stat markets and capture rendered 1xBet props for personal research.",
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "downloads"
+  ],
+  "host_permissions": [
+    "https://1xlite-44735.pro/*",
+    "https://*.1xlite-44735.pro/*"
+  ],
+  "action": {
+    "default_title": "Scan 1xBet player props",
+    "default_popup": "popup.html"
+  }
 }
